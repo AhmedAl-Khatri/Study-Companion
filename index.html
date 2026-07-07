@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#14171F" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="رفيق الطالب" />
+<title>رفيق الطالب - Study Buddy</title>
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" href="./icon-192.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<style>
+  html, body { margin: 0; padding: 0; background: #14171F; height: 100%; }
+  #root { height: 100%; }
+  #boot-loader {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: #14171F; color: #8B90A3; font-family: sans-serif; font-size: 14px; z-index: 9999;
+  }
+</style>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"><div id="boot-loader">جارِ فتح دفترك…</div></div>
+
+<script>
+  // محاكاة واجهة التخزين المستخدمة داخل التطبيق باستخدام localStorage الخاص بالمتصفح
+  window.storage = {
+    async get(key, shared) {
+      const v = window.localStorage.getItem(key);
+      if (v === null) throw new Error("key not found");
+      return { key, value: v, shared: !!shared };
+    },
+    async set(key, value, shared) {
+      window.localStorage.setItem(key, value);
+      return { key, value, shared: !!shared };
+    },
+    async delete(key, shared) {
+      window.localStorage.removeItem(key);
+      return { key, deleted: true, shared: !!shared };
+    },
+    async list(prefix, shared) {
+      const keys = Object.keys(window.localStorage).filter((k) => !prefix || k.startsWith(prefix));
+      return { keys, prefix, shared: !!shared };
+    },
+  };
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+    });
+  }
+</script>
+
+<script type="text/babel" data-presets="react">
+/* أيقونات SVG بسيطة (بديل خفيف لـ lucide-react للعمل بدون حزمة خارجية) */
+const IconBase = ({ size = 20, color = "currentColor", strokeWidth = 2, children }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+    strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    {children}
+  </svg>
+);
+
+const Home = (p) => <IconBase {...p}><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></IconBase>;
+const CalendarDays = (p) => <IconBase {...p}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></IconBase>;
+const GraduationCap = (p) => <IconBase {...p}><path d="M2 8l10-4 10 4-10 4-10-4z" /><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5" /></IconBase>;
+const ClipboardList = (p) => <IconBase {...p}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 3h6v3H9z" /><path d="M8 11h8M8 15h5" /></IconBase>;
+const NotebookPen = (p) => <IconBase {...p}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18" /><path d="M13 9l4 4-1.5 1.5L11.5 10z" /></IconBase>;
+const Plus = (p) => <IconBase {...p}><path d="M12 5v14M5 12h14" /></IconBase>;
+const X = (p) => <IconBase {...p}><path d="M18 6L6 18M6 6l12 12" /></IconBase>;
+const Trash2 = (p) => <IconBase {...p}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></IconBase>;
+const Pencil = (p) => <IconBase {...p}><path d="M4 20l4-1 11-11-3-3L5 16z" /></IconBase>;
+const CheckCircle2 = (p) => <IconBase {...p}><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></IconBase>;
+const MapPin = (p) => <IconBase {...p}><path d="M12 21s7-6.5 7-11a7 7 0 10-14 0c0 4.5 7 11 7 11z" /><circle cx="12" cy="10" r="2.3" /></IconBase>;
+const Settings = (p) => <IconBase {...p}><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 00-.2-1.6l2-1.5-2-3.4-2.3.9a7 7 0 00-2.7-1.6L13.5 2h-3l-.3 2.8a7 7 0 00-2.7 1.6l-2.3-.9-2 3.4 2 1.5a7 7 0 000 3.2l-2 1.5 2 3.4 2.3-.9a7 7 0 002.7 1.6L10.5 22h3l.3-2.8a7 7 0 002.7-1.6l2.3.9 2-3.4-2-1.5c.1-.5.2-1 .2-1.6z" /></IconBase>;
+const Sun = (p) => <IconBase {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></IconBase>;
+const Moon = (p) => <IconBase {...p}><path d="M20 14.5A8.5 8.5 0 119.5 4a7 7 0 1010.5 10.5z" /></IconBase>;
+const ImagePlus = (p) => <IconBase {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="M3 17l5-5 4 4 3-3 5 5" /><path d="M16 4v4M14 6h4" /></IconBase>;
+const User = (p) => <IconBase {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6.5 8-6.5S20 17 20 21" /></IconBase>;
+const Heart = (p) => <IconBase {...p}><path d="M12 20s-7-4.6-9.5-9C.8 7.8 2.5 4 6 4c2 0 3.5 1 4 2.5C10.5 5 12 4 14 4c3.5 0 5.2 3.8 3.5 7-2.5 4.4-9.5 9-9.5 9z" /></IconBase>;
+const ChevronLeft = (p) => <IconBase {...p}><path d="M15 6l-6 6 6 6" /></IconBase>;
+const ChevronRight = (p) => <IconBase {...p}><path d="M9 6l6 6-6 6" /></IconBase>;
+const Clock = (p) => <IconBase {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></IconBase>;
+const Calendar = (p) => <IconBase {...p}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></IconBase>;
+const LayoutList = (p) => <IconBase {...p}><path d="M4 6h16M4 12h16M4 18h16" /></IconBase>;
+const LayoutGrid = (p) => <IconBase {...p}><rect x="3" y="3" width="8" height="8" rx="1.5" /><rect x="13" y="3" width="8" height="8" rx="1.5" /><rect x="3" y="13" width="8" height="8" rx="1.5" /><rect x="13" y="13" width="8" height="8" rx="1.5" /></IconBase>;
+const Globe = (p) => <IconBase {...p}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.5 2.5 15.5 0 18M12 3c-2.5 2.5-2.5 15.5 0 18" /></IconBase>;
+
+</script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+
+/* ============ الترجمات ============ */
+
+const T = {
+  ar: {
+    appName: "رفيق الطالب",
+    greetNight: "سهرة مذاكرة أخيرة؟", greetMorning: "صباح الإنجاز",
+    greetDay: "يوم دراسي طيب", greetEvening: "مساء المراجعة",
+    hiName: (n) => `يا ${n}`,
+    nav: { home: "الرئيسية", schedule: "الجدول", exams: "المواعيد", grades: "الدرجات", notes: "الملاحظات" },
+    todayClassesCount: (n, m) => `لديك ${n} محاضرة اليوم${m ? ` و${m} موعد قادم` : ""}`,
+    statGpa: "المعدل العام", statSubjects: "المواد", statUpcoming: "مواعيد قادمة",
+    todaySchedule: "جدول اليوم", noClassesToday: "لا توجد محاضرات اليوم. وقت مثالي للمراجعة!",
+    upcomingDeadlines: "أقرب المواعيد", viewAll: "عرض الكل", noUpcoming: "لا توجد مواعيد قريبة، استرح قليلًا.",
+    scheduleTitle: "الجدول الأسبوعي", subjectsBtn: "المواد", addSubjectsFirst: "أضف موادك الدراسية أولًا من زر \"المواد\" بالأعلى.",
+    noClassesAdded: "لا توجد حصص مضافة بعد. اضغط + لإضافة أول حصة.",
+    viewList: "قائمة", viewGrid: "جدول مربعات",
+    subjectNew: "مادة جديدة", subjectEdit: "تعديل المادة",
+    fieldSubjectName: "اسم المادة", fieldSubjectNamePh: "مثال: فيزياء 2",
+    fieldInstructor: "اسم الأستاذ (اختياري)", fieldInstructorPh: "د. أحمد",
+    fieldCredits: "الساعات المعتمدة", fieldColor: "اللون المميز",
+    save: "حفظ", subjectsListTitle: "المواد الدراسية", noSubjectsYet: "أضف موادك الدراسية لتبدأ.",
+    addSubject: "إضافة مادة",
+    classNew: "حصة جديدة", classEdit: "تعديل الحصة",
+    fieldSubject: "المادة", fieldDay: "اليوم", fieldFrom: "من", fieldTo: "إلى",
+    fieldLocation: "القاعة / الموقع", fieldLocationPh: "مبنى ب - قاعة 204",
+    saveClass: "حفظ الحصة", savedClass: "تم حفظ الحصة",
+    gradesTitle: "الدرجات والمعدل", overallGpa: "المعدل التراكمي العام",
+    evalCount: (n) => `${n} تقييم مسجّل`, noGradesSubject: "لا توجد درجات مسجلة لهذه المادة.",
+    addGradeTitle: "تسجيل درجة", fieldEvalType: "نوع التقييم", fieldEvalName: "عنوان (اختياري)",
+    fieldEvalNamePh: "الفصل الثالث", fieldScore: "الدرجة (من 100)",
+    saveGrade: "حفظ الدرجة", savedGrade: "تم تسجيل الدرجة",
+    addSubjectsFirstGrades: "أضف مواد دراسية من تبويب الجدول أولًا.",
+    examsTitle: "المواعيد", filterUpcoming: "القادمة", filterDone: "المنجزة",
+    noUpcomingExams: "لا توجد مواعيد قادمة، وقتك حر!", noDoneExams: "لا توجد مواعيد منجزة بعد.",
+    examNew: "موعد جديد", examEdit: "تعديل الموعد",
+    fieldTitle: "العنوان", fieldTitlePh: "اختبار الفصل الثاني",
+    noSubjectOption: "بدون مادة", fieldDate: "التاريخ", fieldTime: "الوقت (اختياري)",
+    fieldPriority: "الأولوية", priorityUrgent: "عاجل", priorityImportant: "مهم", priorityNormal: "عادي",
+    saveExam: "حفظ الموعد", savedExam: "تم حفظ الموعد",
+    dueToday: "اليوم", dueTomorrow: "غدًا", dueIn: (d) => `بعد ${d} يوم`, overdue: "فات الموعد",
+    notesTitle: "الملاحظات", filterAll: "الكل", noNotesHere: "لا توجد ملاحظات هنا بعد.",
+    noteNew: "ملاحظة جديدة", noteEdit: "تعديل الملاحظة",
+    fieldNoteTitle: "العنوان", fieldNoteTitlePh: "ملخص المحاضرة 5",
+    fieldNoteContent: "المحتوى", fieldNoteContentPh: "اكتب ملاحظاتك هنا…",
+    addImage: "إضافة صورة (سبورة/ملاحظة)", removeImage: "إزالة الصورة",
+    saveNote: "حفظ الملاحظة", savedNote: "تم حفظ الملاحظة",
+    settingsTitle: "الإعدادات", settingsName: "اسمك", settingsNamePh: "اكتب اسمك هنا",
+    settingsTheme: "المظهر", themeDark: "ليلي", themeLight: "نهاري",
+    settingsLanguage: "اللغة", langAr: "العربية", langEn: "English",
+    settingsDeveloper: "المطور", developerName: "أحمد صلاح الخطري",
+    developerMsg: "صمّمت هذا التطبيق بكل حب عشان يكون رفيقك الحقيقي في رحلتك الدراسية. أتمنى يسهّل عليك تنظيم وقتك ويخفف عنك الضغط شوية. بالتوفيق دايمًا، وإن كان في أي اقتراح أو ملاحظة، البرنامج مبني عشانك 🌱",
+    close: "إغلاق", confirm: "تأكيد", cancel: "إلغاء",
+    hour: "الساعة", minute: "الدقيقة",
+    days: ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"],
+    shortDays: ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"],
+    months: ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"],
+    gradeTypes: ["اختبار قصير", "واجب", "منتصف الفصل", "نهائي", "مشاركة"],
+    pickTime: "اختر الوقت", pickDate: "اختر التاريخ", noDate: "اختر التاريخ", noTime: "اختر الوقت",
+  },
+  en: {
+    appName: "Study Buddy",
+    greetNight: "One last study night?", greetMorning: "Morning of progress",
+    greetDay: "Have a good study day", greetEvening: "Review evening",
+    hiName: (n) => `Hey ${n}`,
+    nav: { home: "Home", schedule: "Schedule", exams: "Deadlines", grades: "Grades", notes: "Notes" },
+    todayClassesCount: (n, m) => `You have ${n} class${n === 1 ? "" : "es"} today${m ? ` and ${m} upcoming deadline${m === 1 ? "" : "s"}` : ""}`,
+    statGpa: "Overall Avg", statSubjects: "Subjects", statUpcoming: "Upcoming",
+    todaySchedule: "Today's schedule", noClassesToday: "No classes today. Perfect time to review!",
+    upcomingDeadlines: "Upcoming deadlines", viewAll: "View all", noUpcoming: "No deadlines soon, take it easy.",
+    scheduleTitle: "Weekly Schedule", subjectsBtn: "Subjects", addSubjectsFirst: "Add your subjects first using the \"Subjects\" button above.",
+    noClassesAdded: "No classes added yet. Tap + to add your first class.",
+    viewList: "List", viewGrid: "Grid",
+    subjectNew: "New Subject", subjectEdit: "Edit Subject",
+    fieldSubjectName: "Subject name", fieldSubjectNamePh: "e.g. Physics 2",
+    fieldInstructor: "Instructor (optional)", fieldInstructorPh: "Dr. Ahmed",
+    fieldCredits: "Credit hours", fieldColor: "Color",
+    save: "Save", subjectsListTitle: "Subjects", noSubjectsYet: "Add your subjects to get started.",
+    addSubject: "Add subject",
+    classNew: "New Class", classEdit: "Edit Class",
+    fieldSubject: "Subject", fieldDay: "Day", fieldFrom: "From", fieldTo: "To",
+    fieldLocation: "Room / Location", fieldLocationPh: "Building B - Room 204",
+    saveClass: "Save class", savedClass: "Class saved",
+    gradesTitle: "Grades & Average", overallGpa: "Overall average",
+    evalCount: (n) => `${n} grade${n === 1 ? "" : "s"} recorded`, noGradesSubject: "No grades recorded for this subject.",
+    addGradeTitle: "Record a grade", fieldEvalType: "Evaluation type", fieldEvalName: "Title (optional)",
+    fieldEvalNamePh: "Chapter 3", fieldScore: "Score (out of 100)",
+    saveGrade: "Save grade", savedGrade: "Grade recorded",
+    addSubjectsFirstGrades: "Add subjects from the Schedule tab first.",
+    examsTitle: "Deadlines", filterUpcoming: "Upcoming", filterDone: "Done",
+    noUpcomingExams: "No upcoming deadlines, you're free!", noDoneExams: "No completed deadlines yet.",
+    examNew: "New Deadline", examEdit: "Edit Deadline",
+    fieldTitle: "Title", fieldTitlePh: "Midterm exam",
+    noSubjectOption: "No subject", fieldDate: "Date", fieldTime: "Time (optional)",
+    fieldPriority: "Priority", priorityUrgent: "Urgent", priorityImportant: "Important", priorityNormal: "Normal",
+    saveExam: "Save deadline", savedExam: "Deadline saved",
+    dueToday: "Today", dueTomorrow: "Tomorrow", dueIn: (d) => `In ${d} days`, overdue: "Overdue",
+    notesTitle: "Notes", filterAll: "All", noNotesHere: "No notes here yet.",
+    noteNew: "New Note", noteEdit: "Edit Note",
+    fieldNoteTitle: "Title", fieldNoteTitlePh: "Lecture 5 summary",
+    fieldNoteContent: "Content", fieldNoteContentPh: "Write your notes here…",
+    addImage: "Add photo (board/notes)", removeImage: "Remove photo",
+    saveNote: "Save note", savedNote: "Note saved",
+    settingsTitle: "Settings", settingsName: "Your name", settingsNamePh: "Enter your name",
+    settingsTheme: "Appearance", themeDark: "Dark", themeLight: "Light",
+    settingsLanguage: "Language", langAr: "العربية", langEn: "English",
+    settingsDeveloper: "Developer", developerName: "Ahmed Salah Al-Khatri",
+    developerMsg: "I built this app with a lot of care to be your real companion through your studies. I hope it makes organizing your time easier and takes a bit of the pressure off. Wishing you all the best — and if you ever have a suggestion, this app was built for you 🌱",
+    close: "Close", confirm: "Confirm", cancel: "Cancel",
+    hour: "Hour", minute: "Minute",
+    days: ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"],
+    shortDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    months: ["January","February","March","April","May","June","July","August","September","October","November","December"],
+    gradeTypes: ["Quiz", "Assignment", "Midterm", "Final", "Participation"],
+    pickTime: "Pick a time", pickDate: "Pick a date", noDate: "Pick a date", noTime: "Pick a time",
+  },
+};
+
+const SUBJECT_COLORS = [
+  { name: "كهرماني", value: "#F2B84B" },
+  { name: "نعناعي", value: "#6EC6B8" },
+  { name: "مرجاني", value: "#E8637A" },
+  { name: "بنفسجي", value: "#A78BFA" },
+  { name: "سماوي", value: "#60A5FA" },
+  { name: "ليموني", value: "#D9E86E" },
+];
+
+const THEMES = {
+  dark: {
+    bg: "#14171F", surface: "#1E2230", surface2: "#262B3D",
+    accent: "#F2B84B", accent2: "#6EC6B8", danger: "#E8637A",
+    text: "#EDEDF0", muted: "#8B90A3", border: "rgba(255,255,255,0.08)",
+    onAccent: "#14171F",
+  },
+  light: {
+    bg: "#F2F3F7", surface: "#FFFFFF", surface2: "#ECEEF3",
+    accent: "#D99A2B", accent2: "#3F9E90", danger: "#D14C63",
+    text: "#1E2230", muted: "#6B7086", border: "rgba(20,23,31,0.08)",
+    onAccent: "#FFFFFF",
+  },
+};
+
+const emptyData = {
+  subjects: [], schedule: [], grades: [], exams: [], notes: [],
+  settings: { name: "", theme: "dark", language: "ar" },
+};
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function to24h(hour12, minute, period) {
+  let h = hour12 % 12;
+  if (period === "PM") h += 12;
+  return `${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+function from24h(t) {
+  if (!t) return { hour12: 8, minute: 0, period: "AM" };
+  const [h, m] = t.split(":").map(Number);
+  const period = h >= 12 ? "PM" : "AM";
+  let hour12 = h % 12; if (hour12 === 0) hour12 = 12;
+  return { hour12, minute: m, period };
+}
+function timeLabel(t, lang) {
+  if (!t) return "";
+  const { hour12, minute, period } = from24h(t);
+  const p = lang === "ar" ? (period === "AM" ? "ص" : "م") : period;
+  return `${hour12}:${String(minute).padStart(2, "0")} ${p}`;
+}
+function daysUntil(dateStr) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const target = new Date(dateStr + "T00:00:00");
+  return Math.round((target - today) / 86400000);
+}
+function formatDateLong(dateStr, lang) {
+  const d = new Date(dateStr + "T00:00:00");
+  return d.toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US", { weekday: "long", day: "numeric", month: "long" });
+}
+function greetingByTime(t) {
+  const h = new Date().getHours();
+  if (h < 5) return { text: t.greetNight, icon: "🌙" };
+  if (h < 12) return { text: t.greetMorning, icon: "☀️" };
+  if (h < 17) return { text: t.greetDay, icon: "📘" };
+  if (h < 21) return { text: t.greetEvening, icon: "🕯️" };
+  return { text: t.greetNight, icon: "🌙" };
+}
+function gpaFromGrades(grades, subjectId) {
+  const rel = subjectId ? grades.filter((g) => g.subjectId === subjectId) : grades;
+  if (rel.length === 0) return null;
+  const sum = rel.reduce((acc, g) => acc + (Number(g.score) || 0), 0);
+  return sum / rel.length;
+}
+function resizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxW = 800;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.7));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ============ المكوّن الرئيسي ============ */
+
+function App() {
+  const [data, setData] = useState(emptyData);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("home");
+  const [toast, setToast] = useState(null);
+  const [showSettings, setShowSettings] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await window.storage.get("student-data");
+        if (res && res.value) {
+          const parsed = JSON.parse(res.value);
+          setData({ ...emptyData, ...parsed, settings: { ...emptyData.settings, ...(parsed.settings || {}) } });
+        }
+      } catch (e) { /* لا توجد بيانات محفوظة بعد */ }
+      finally { setLoading(false); }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    (async () => {
+      try { await window.storage.set("student-data", JSON.stringify(data)); }
+      catch (e) { console.error("تعذر الحفظ", e); }
+    })();
+  }, [data, loading]);
+
+  function showToast(msg) { setToast(msg); setTimeout(() => setToast(null), 2200); }
+
+  const lang = data.settings.language || "ar";
+  const t = T[lang];
+  const theme = THEMES[data.settings.theme || "dark"];
+  const dir = lang === "ar" ? "rtl" : "ltr";
+
+  const subjectMap = useMemo(() => {
+    const m = {}; data.subjects.forEach((s) => (m[s.id] = s)); return m;
+  }, [data.subjects]);
+
+  const ctx = { data, setData, subjectMap, showToast, t, lang, theme };
+
+  if (loading) {
+    return (
+      <Shell theme={theme} dir={dir} lang={lang}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: theme.muted }}>
+          {lang === "ar" ? "جارِ فتح دفترك…" : "Opening your notebook…"}
+        </div>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell theme={theme} dir={dir} lang={lang}>
+      <TopBar t={t} theme={theme} onSettings={() => setShowSettings(true)} />
+      <div style={{ flex: 1, overflowY: "auto", paddingBottom: 90 }}>
+        {tab === "home" && <HomeTab {...ctx} goTab={setTab} />}
+        {tab === "schedule" && <ScheduleTab {...ctx} />}
+        {tab === "grades" && <GradesTab {...ctx} />}
+        {tab === "exams" && <ExamsTab {...ctx} />}
+        {tab === "notes" && <NotesTab {...ctx} />}
+      </div>
+      <BottomNav tab={tab} setTab={setTab} t={t} theme={theme} />
+      {toast && <Toast text={toast} theme={theme} />}
+      {showSettings && <SettingsModal data={data} setData={setData} t={t} theme={theme} onClose={() => setShowSettings(false)} />}
+    </Shell>
+  );
+}
+
+/* ============ الإطار العام ============ */
+
+function Shell({ children, theme, dir, lang }) {
+  const displayFont = lang === "ar" ? "'Tajawal', sans-serif" : "'Poppins', sans-serif";
+  const bodyFont = lang === "ar" ? "'IBM Plex Sans Arabic', sans-serif" : "'Inter', sans-serif";
+  return (
+    <div
+      dir={dir}
+      lang={lang}
+      style={{
+        "--bg": theme.bg, "--surface": theme.surface, "--surface2": theme.surface2,
+        "--accent": theme.accent, "--accent2": theme.accent2, "--danger": theme.danger,
+        "--text": theme.text, "--muted": theme.muted, "--border": theme.border,
+        "--on-accent": theme.onAccent, "--display-font": displayFont, "--body-font": bodyFont,
+        background: "var(--bg)", color: "var(--text)", fontFamily: "var(--body-font)",
+        height: "100vh", maxWidth: 480, margin: "0 auto", display: "flex", flexDirection: "column",
+        position: "relative", overflow: "hidden", transition: "background 0.3s, color 0.3s",
+      }}
+    >
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Poppins:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap');
+        * { box-sizing: border-box; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(128,128,128,0.25); border-radius: 4px; }
+        input, select, textarea {
+          font-family: var(--body-font); background: var(--surface2); border: 1px solid var(--border);
+          color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 14px; width: 100%; outline: none;
+        }
+        input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+        button { font-family: inherit; cursor: pointer; }
+        .num { font-family: 'JetBrains Mono', monospace; }
+      `}</style>
+      {children}
+    </div>
+  );
+}
+
+function TopBar({ t, theme, onSettings }) {
+  return (
+    <div style={{
+      display: "flex", justifyContent: "space-between", alignItems: "center",
+      padding: "14px 16px 4px",
+    }}>
+      <div style={{ fontFamily: "var(--display-font)", fontWeight: 800, fontSize: 16 }}>{t.appName}</div>
+      <button onClick={onSettings} style={{
+        background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "50%",
+        width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center",
+      }}>
+        <Settings size={17} color={theme.muted} />
+      </button>
+    </div>
+  );
+}
+
+function Toast({ text, theme }) {
+  return (
+    <div style={{
+      position: "absolute", bottom: 100, left: "50%", transform: "translateX(-50%)",
+      background: "var(--surface2)", border: "1px solid var(--border)",
+      padding: "10px 18px", borderRadius: 30, fontSize: 13.5, color: "var(--text)",
+      boxShadow: "0 8px 24px rgba(0,0,0,0.25)", zIndex: 50, whiteSpace: "nowrap",
+    }}>
+      {text}
+    </div>
+  );
+}
+
+/* ============ شريط التنقل السفلي ============ */
+
+function BottomNav({ tab, setTab, t, theme }) {
+  const items = [
+    { id: "home", label: t.nav.home, Icon: Home },
+    { id: "schedule", label: t.nav.schedule, Icon: CalendarDays },
+    { id: "exams", label: t.nav.exams, Icon: ClipboardList },
+    { id: "grades", label: t.nav.grades, Icon: GraduationCap },
+    { id: "notes", label: t.nav.notes, Icon: NotebookPen },
+  ];
+  return (
+    <div style={{
+      position: "absolute", bottom: 0, left: 0, right: 0,
+      background: "var(--surface)", borderTop: "1px solid var(--border)",
+      display: "flex", justifyContent: "space-around", paddingTop: 10, paddingBottom: 14,
+    }}>
+      {items.map(({ id, label, Icon }) => {
+        const active = tab === id;
+        return (
+          <button key={id} onClick={() => setTab(id)} style={{
+            background: "none", border: "none", display: "flex", flexDirection: "column",
+            alignItems: "center", gap: 4, position: "relative", padding: "0 6px", flex: 1,
+          }}>
+            {active && (
+              <div style={{
+                position: "absolute", top: -14, width: 18, height: 16, background: "var(--accent)",
+                clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%)",
+              }} />
+            )}
+            <Icon size={20} color={active ? "var(--accent)" : "var(--muted)"} strokeWidth={active ? 2.4 : 1.8} />
+            <span style={{ fontSize: 10.5, color: active ? "var(--accent)" : "var(--muted)", fontWeight: active ? 600 : 400 }}>{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ============ عناصر عامة ============ */
+
+function SectionHeader({ title, action }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 18px 10px" }}>
+      <h2 style={{ fontFamily: "var(--display-font)", fontSize: 20, fontWeight: 800, margin: 0 }}>{title}</h2>
+      {action}
+    </div>
+  );
+}
+function IconButton({ onClick, children, color = "var(--accent)" }) {
+  return (
+    <button onClick={onClick} style={{
+      background: color, border: "none", borderRadius: "50%", width: 34, height: 34,
+      display: "flex", alignItems: "center", justifyContent: "center", color: "var(--on-accent)",
+    }}>{children}</button>
+  );
+}
+function Modal({ title, onClose, children }) {
+  return (
+    <div style={{ position: "absolute", inset: 0, background: "rgba(10,12,18,0.6)", display: "flex", alignItems: "flex-end", zIndex: 60 }} onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} style={{
+        background: "var(--surface)", width: "100%", maxHeight: "85%", overflowY: "auto",
+        borderRadius: "20px 20px 0 0", padding: 20, borderTop: "1px solid var(--border)",
+      }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <h3 style={{ fontFamily: "var(--display-font)", fontSize: 17, fontWeight: 700, margin: 0 }}>{title}</h3>
+          <button onClick={onClose} style={{ background: "var(--surface2)", border: "none", borderRadius: "50%", width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <X size={16} color="var(--muted)" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+function EmptyState({ icon, text }) {
+  return (
+    <div style={{ textAlign: "center", padding: "50px 30px", color: "var(--muted)" }}>
+      <div style={{ fontSize: 34, marginBottom: 10 }}>{icon}</div>
+      <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>{text}</div>
+    </div>
+  );
+}
+function SubjectPill({ subject, t }) {
+  if (!subject) return <span style={{ fontSize: 12, color: "var(--muted)" }}>{t.noSubjectOption}</span>;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--muted)" }}>
+      <span style={{ width: 8, height: 8, borderRadius: "50%", background: subject.color }} />
+      {subject.name}
+    </span>
+  );
+}
+function FieldLabel({ children }) {
+  return <label style={{ fontSize: 12, color: "var(--muted)", display: "block", marginBottom: 4 }}>{children}</label>;
+}
+
+/* ============ منتقي الوقت المنبثق ============ */
+
+function TimePickerModal({ title, value, onConfirm, onClose, t }) {
+  const init = from24h(value);
+  const [hour, setHour] = useState(init.hour12);
+  const [minute, setMinute] = useState(init.minute - (init.minute % 5));
+  const [period, setPeriod] = useState(init.period);
+  const hours = Array.from({ length: 12 }, (_, i) => i + 1);
+  const minutes = Array.from({ length: 12 }, (_, i) => i * 5);
+
+  function Col({ items, selected, onSelect, render }) {
+    return (
+      <div style={{ flex: 1, height: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4, alignItems: "center" }}>
+        {items.map((it) => (
+          <button key={it} onClick={() => onSelect(it)} style={{
+            width: "100%", padding: "8px 0", borderRadius: 10, border: "none",
+            background: selected === it ? "var(--accent)" : "transparent",
+            color: selected === it ? "var(--on-accent)" : "var(--text)",
+            fontWeight: selected === it ? 700 : 400, fontSize: 15,
+          }} className="num">{render ? render(it) : it}</button>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <Modal title={title || t.pickTime} onClose={onClose}>
+      <div style={{ display: "flex", gap: 8, background: "var(--surface2)", borderRadius: 14, padding: 10 }}>
+        <Col items={hours} selected={hour} onSelect={setHour} render={(h) => String(h).padStart(2, "0")} />
+        <Col items={minutes} selected={minute} onSelect={setMinute} render={(m) => String(m).padStart(2, "0")} />
+        <Col items={["AM", "PM"]} selected={period} onSelect={setPeriod} render={(p) => (p === "AM" ? (t === T.ar ? "ص" : "AM") : (t === T.ar ? "م" : "PM"))} />
+      </div>
+      <button onClick={() => { onConfirm(to24h(hour, minute, period)); onClose(); }} style={{
+        marginTop: 16, width: "100%", background: "var(--accent)", border: "none", borderRadius: 12,
+        padding: 12, fontWeight: 700, color: "var(--on-accent)",
+      }}>{t.confirm}</button>
+    </Modal>
+  );
+}
+
+/* ============ منتقي التاريخ المنبثق ============ */
+
+function DatePickerModal({ value, onConfirm, onClose, t, lang }) {
+  const initDate = value ? new Date(value + "T00:00:00") : new Date();
+  const [viewYear, setViewYear] = useState(initDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState(initDate.getMonth());
+  const [selected, setSelected] = useState(value || null);
+
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < firstDay; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+  function pick(d) {
+    const s = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    setSelected(s);
+  }
+  function changeMonth(delta) {
+    let m = viewMonth + delta, y = viewYear;
+    if (m < 0) { m = 11; y -= 1; } if (m > 11) { m = 0; y += 1; }
+    setViewMonth(m); setViewYear(y);
+  }
+
+  return (
+    <Modal title={t.pickDate} onClose={onClose}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+        <button onClick={() => changeMonth(lang === "ar" ? 1 : -1)} style={{ background: "var(--surface2)", border: "none", borderRadius: "50%", width: 30, height: 30 }}>
+          <ChevronLeft size={16} color="var(--muted)" style={{ transform: lang === "ar" ? "scaleX(-1)" : "none" }} />
+        </button>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>{t.months[viewMonth]} {viewYear}</div>
+        <button onClick={() => changeMonth(lang === "ar" ? -1 : 1)} style={{ background: "var(--surface2)", border: "none", borderRadius: "50%", width: 30, height: 30 }}>
+          <ChevronRight size={16} color="var(--muted)" style={{ transform: lang === "ar" ? "scaleX(-1)" : "none" }} />
+        </button>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, marginBottom: 6 }}>
+        {t.shortDays.map((d) => <div key={d} style={{ textAlign: "center", fontSize: 10.5, color: "var(--muted)" }}>{d}</div>)}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4 }}>
+        {cells.map((d, i) => {
+          if (!d) return <div key={i} />;
+          const s = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+          const isSel = selected === s;
+          const isToday = new Date().toDateString() === new Date(viewYear, viewMonth, d).toDateString();
+          return (
+            <button key={i} onClick={() => pick(d)} className="num" style={{
+              aspectRatio: "1", borderRadius: 10, border: isToday && !isSel ? "1px solid var(--accent)" : "none",
+              background: isSel ? "var(--accent)" : "var(--surface2)",
+              color: isSel ? "var(--on-accent)" : "var(--text)", fontWeight: isSel ? 700 : 400, fontSize: 13,
+            }}>{d}</button>
+          );
+        })}
+      </div>
+      <button disabled={!selected} onClick={() => { onConfirm(selected); onClose(); }} style={{
+        marginTop: 16, width: "100%", background: selected ? "var(--accent)" : "var(--surface2)", border: "none",
+        borderRadius: 12, padding: 12, fontWeight: 700, color: selected ? "var(--on-accent)" : "var(--muted)",
+      }}>{t.confirm}</button>
+    </Modal>
+  );
+}
+
+function PickerField({ icon, label, valueLabel, placeholder, onClick }) {
+  const Icon = icon;
+  return (
+    <div>
+      <FieldLabel>{label}</FieldLabel>
+      <button onClick={onClick} style={{
+        width: "100%", display: "flex", alignItems: "center", gap: 8, background: "var(--surface2)",
+        border: "1px solid var(--border)", borderRadius: 10, padding: "10px 12px", color: valueLabel ? "var(--text)" : "var(--muted)", fontSize: 14,
+      }}>
+        <Icon size={15} color="var(--muted)" />
+        {valueLabel || placeholder}
+      </button>
+    </div>
+  );
+}
+
+/* ============ الرئيسية ============ */
+
+function HomeTab({ data, subjectMap, goTab, t, lang }) {
+  const g = greetingByTime(t);
+  const jsDay = new Date().getDay();
+  const dayNameToday = lang === "ar"
+    ? ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][jsDay]
+    : ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][jsDay];
+
+  const todaysClasses = data.schedule.filter((c) => c.day === dayNameToday).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const upcomingExams = data.exams.filter((e) => !e.done && daysUntil(e.date) >= 0).sort((a, b) => new Date(a.date) - new Date(b.date)).slice(0, 3);
+  const overallGpa = gpaFromGrades(data.grades);
+  const name = data.settings.name;
+
+  return (
+    <div>
+      <div style={{
+        margin: 16, borderRadius: 20, padding: "26px 20px",
+        background: "radial-gradient(circle at 85% 0%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 60%), var(--surface)",
+        border: "1px solid var(--border)", position: "relative", overflow: "hidden",
+      }}>
+        <div style={{ fontSize: 26 }}>{g.icon}</div>
+        <div style={{ fontFamily: "var(--display-font)", fontSize: 19, fontWeight: 800, marginTop: 6 }}>
+          {g.text}{name ? `، ${t.hiName(name)}` : ""}
+        </div>
+        <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>
+          {t.todayClassesCount(todaysClasses.length, upcomingExams.length)}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 10, padding: "0 16px", marginBottom: 6 }}>
+        <StatCard label={t.statGpa} value={overallGpa !== null ? overallGpa.toFixed(1) + "%" : "—"} color="var(--accent2)" />
+        <StatCard label={t.statSubjects} value={data.subjects.length} color="var(--accent)" />
+        <StatCard label={t.statUpcoming} value={data.exams.filter((e) => !e.done).length} color="var(--danger)" />
+      </div>
+
+      <SectionHeader title={t.todaySchedule} />
+      <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+        {todaysClasses.length === 0 && <EmptyState icon="📗" text={t.noClassesToday} />}
+        {todaysClasses.map((c) => <ClassRow key={c.id} c={c} subject={subjectMap[c.subjectId]} lang={lang} />)}
+      </div>
+
+      <SectionHeader title={t.upcomingDeadlines} action={
+        <button onClick={() => goTab("exams")} style={{ background: "none", border: "none", color: "var(--accent)", fontSize: 12.5 }}>{t.viewAll}</button>
+      } />
+      <div style={{ padding: "0 16px 20px", display: "flex", flexDirection: "column", gap: 8 }}>
+        {upcomingExams.length === 0 && <EmptyState icon="🕊️" text={t.noUpcoming} />}
+        {upcomingExams.map((e) => <ExamRow key={e.id} e={e} subject={subjectMap[e.subjectId]} t={t} />)}
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ label, value, color }) {
+  return (
+    <div style={{ flex: 1, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "12px 10px", textAlign: "center" }}>
+      <div className="num" style={{ fontSize: 19, fontWeight: 700, color }}>{value}</div>
+      <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 3 }}>{label}</div>
+    </div>
+  );
+}
+function ClassRow({ c, subject, lang }) {
+  return (
+    <div style={{
+      background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14,
+      padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center",
+      borderInlineStart: `4px solid ${subject ? subject.color : "var(--muted)"}`,
+    }}>
+      <div>
+        <div style={{ fontSize: 14, fontWeight: 600 }}>{subject ? subject.name : "—"}</div>
+        {c.location && <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 3 }}><MapPin size={11} style={{ display: "inline", verticalAlign: "-1px" }} /> {c.location}</div>}
+      </div>
+      <div className="num" style={{ fontSize: 12.5, color: "var(--muted)", textAlign: "end" }}>{timeLabel(c.startTime, lang)}<br />{timeLabel(c.endTime, lang)}</div>
+    </div>
+  );
+}
+function ExamRow({ e, subject, t }) {
+  const d = daysUntil(e.date);
+  const urgent = d <= 2;
+  return (
+    <div style={{
+      background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14,
+      padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center",
+      borderInlineStart: `4px solid ${subject ? subject.color : "var(--muted)"}`,
+    }}>
+      <div>
+        <div style={{ fontSize: 14, fontWeight: 600 }}>{e.title}</div>
+        <div style={{ marginTop: 3 }}><SubjectPill subject={subject} t={t} /></div>
+      </div>
+      <div style={{
+        fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 20,
+        background: urgent ? "color-mix(in srgb, var(--danger) 18%, transparent)" : "color-mix(in srgb, var(--accent2) 15%, transparent)",
+        color: urgent ? "var(--danger)" : "var(--accent2)", whiteSpace: "nowrap",
+      }}>
+        {d === 0 ? t.dueToday : d === 1 ? t.dueTomorrow : t.dueIn(d)}
+      </div>
+    </div>
+  );
+}
+
+/* ============ إدارة المواد ============ */
+
+function SubjectsManager({ data, setData, onClose, t }) {
+  const [form, setForm] = useState(null);
+
+  function save() {
+    if (!form.name.trim()) return;
+    if (form.id) setData({ ...data, subjects: data.subjects.map((s) => (s.id === form.id ? form : s)) });
+    else setData({ ...data, subjects: [...data.subjects, { ...form, id: uid() }] });
+    setForm(null);
+  }
+  function remove(id) {
+    setData({
+      ...data, subjects: data.subjects.filter((s) => s.id !== id),
+      schedule: data.schedule.filter((c) => c.subjectId !== id),
+      grades: data.grades.filter((g) => g.subjectId !== id),
+      exams: data.exams.filter((e) => e.subjectId !== id),
+      notes: data.notes.filter((n) => n.subjectId !== id),
+    });
+  }
+
+  if (form) {
+    return (
+      <Modal title={form.id ? t.subjectEdit : t.subjectNew} onClose={() => setForm(null)}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div><FieldLabel>{t.fieldSubjectName}</FieldLabel><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t.fieldSubjectNamePh} /></div>
+          <div><FieldLabel>{t.fieldInstructor}</FieldLabel><input value={form.instructor} onChange={(e) => setForm({ ...form, instructor: e.target.value })} placeholder={t.fieldInstructorPh} /></div>
+          <div><FieldLabel>{t.fieldCredits}</FieldLabel><input type="number" value={form.credits} onChange={(e) => setForm({ ...form, credits: e.target.value })} placeholder="3" /></div>
+          <div>
+            <FieldLabel>{t.fieldColor}</FieldLabel>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {SUBJECT_COLORS.map((c) => (
+                <button key={c.value} onClick={() => setForm({ ...form, color: c.value })} style={{
+                  width: 32, height: 32, borderRadius: "50%", background: c.value,
+                  border: form.color === c.value ? "3px solid var(--text)" : "1px solid var(--border)",
+                }} />
+              ))}
+            </div>
+          </div>
+        </div>
+        <button onClick={save} style={{ marginTop: 16, width: "100%", background: "var(--accent)", border: "none", borderRadius: 12, padding: 12, fontWeight: 700, color: "var(--on-accent)" }}>{t.save}</button>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal title={t.subjectsListTitle} onClose={onClose}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
+        {data.subjects.length === 0 && <EmptyState icon="📚" text={t.noSubjectsYet} />}
+        {data.subjects.map((s) => (
+          <div key={s.id} style={{
+            display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--surface2)",
+            borderRadius: 12, padding: "10px 12px", borderInlineStart: `4px solid ${s.color}`,
+          }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>{s.name}</div>
+              <div style={{ fontSize: 11, color: "var(--muted)" }}>{s.instructor || "—"} · {s.credits || 0}</div>
+            </div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button onClick={() => setForm(s)} style={{ background: "none", border: "none" }}><Pencil size={16} color="var(--muted)" /></button>
+              <button onClick={() => remove(s.id)} style={{ background: "none", border: "none" }}><Trash2 size={16} color="var(--danger)" /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button onClick={() => setForm({ name: "", instructor: "", credits: "", color: SUBJECT_COLORS[0].value })} style={{
+        width: "100%", background: "var(--surface2)", border: "1px dashed var(--border)", borderRadius: 12, padding: 12,
+        color: "var(--accent)", fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+      }}><Plus size={16} /> {t.addSubject}</button>
+    </Modal>
+  );
+}
+
+/* ============ الجدول الدراسي ============ */
+
+function ScheduleTab({ data, setData, subjectMap, showToast, t, lang }) {
+  const [showSubjects, setShowSubjects] = useState(false);
+  const [form, setForm] = useState(null);
+  const [picker, setPicker] = useState(null); // 'start' | 'end' | null
+  const [view, setView] = useState("list");
+
+  function save() {
+    if (!form.subjectId || !form.startTime || !form.endTime) return;
+    if (form.id) setData({ ...data, schedule: data.schedule.map((c) => (c.id === form.id ? form : c)) });
+    else setData({ ...data, schedule: [...data.schedule, { ...form, id: uid() }] });
+    setForm(null); showToast(t.savedClass);
+  }
+  function remove(id) { setData({ ...data, schedule: data.schedule.filter((c) => c.id !== id) }); }
+
+  return (
+    <div>
+      <SectionHeader title={t.scheduleTitle} action={
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => setShowSubjects(true)} style={{ background: "var(--surface2)", border: "1px solid var(--border)", borderRadius: 20, padding: "6px 12px", fontSize: 12, color: "var(--muted)" }}>{t.subjectsBtn}</button>
+          <IconButton onClick={() => setForm({ subjectId: data.subjects[0]?.id || "", day: t.days[0], startTime: "", endTime: "", location: "" })}><Plus size={18} /></IconButton>
+        </div>
+      } />
+
+      <div style={{ display: "flex", gap: 8, padding: "0 16px 12px" }}>
+        <button onClick={() => setView("list")} style={{
+          flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", borderRadius: 10,
+          border: "1px solid var(--border)", background: view === "list" ? "var(--accent)" : "var(--surface2)",
+          color: view === "list" ? "var(--on-accent)" : "var(--muted)", fontWeight: 600, fontSize: 12.5,
+        }}><LayoutList size={14} /> {t.viewList}</button>
+        <button onClick={() => setView("grid")} style={{
+          flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", borderRadius: 10,
+          border: "1px solid var(--border)", background: view === "grid" ? "var(--accent)" : "var(--surface2)",
+          color: view === "grid" ? "var(--on-accent)" : "var(--muted)", fontWeight: 600, fontSize: 12.5,
+        }}><LayoutGrid size={14} /> {t.viewGrid}</button>
+      </div>
+
+      {data.subjects.length === 0 ? (
+        <EmptyState icon="📚" text={t.addSubjectsFirst} />
+      ) : view === "list" ? (
+        <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 16 }}>
+          {t.days.map((day) => {
+            const classes = data.schedule.filter((c) => c.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+            if (classes.length === 0) return null;
+            return (
+              <div key={day}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--accent)", marginBottom: 6 }}>{day}</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {classes.map((c) => {
+                    const subject = subjectMap[c.subjectId];
+                    return (
+                      <div key={c.id} onClick={() => setForm(c)} style={{
+                        background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14,
+                        padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center",
+                        borderInlineStart: `4px solid ${subject ? subject.color : "var(--muted)"}`,
+                      }}>
+                        <div>
+                          <div style={{ fontSize: 14, fontWeight: 600 }}>{subject ? subject.name : "—"}</div>
+                          {c.location && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}><MapPin size={11} style={{ display: "inline", verticalAlign: "-1px" }} /> {c.location}</div>}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <div className="num" style={{ fontSize: 12, color: "var(--muted)" }}>{timeLabel(c.startTime, lang)} - {timeLabel(c.endTime, lang)}</div>
+                          <button onClick={(e) => { e.stopPropagation(); remove(c.id); }} style={{ background: "none", border: "none" }}><Trash2 size={15} color="var(--danger)" /></button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {data.schedule.length === 0 && <EmptyState icon="🗓️" text={t.noClassesAdded} />}
+        </div>
+      ) : (
+        <WeekGrid data={data} subjectMap={subjectMap} t={t} lang={lang} onSelect={setForm} />
+      )}
+
+      {showSubjects && <SubjectsManager data={data} setData={setData} onClose={() => setShowSubjects(false)} t={t} />}
+
+      {form && (
+        <Modal title={form.id ? t.classEdit : t.classNew} onClose={() => setForm(null)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div>
+              <FieldLabel>{t.fieldSubject}</FieldLabel>
+              <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })}>
+                {data.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <FieldLabel>{t.fieldDay}</FieldLabel>
+              <select value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })}>
+                {t.days.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div style={{ display: "flex", gap: 10 }}>
+              <div style={{ flex: 1 }}><PickerField icon={Clock} label={t.fieldFrom} valueLabel={form.startTime ? timeLabel(form.startTime, lang) : ""} placeholder={t.noTime} onClick={() => setPicker("start")} /></div>
+              <div style={{ flex: 1 }}><PickerField icon={Clock} label={t.fieldTo} valueLabel={form.endTime ? timeLabel(form.endTime, lang) : ""} placeholder={t.noTime} onClick={() => setPicker("end")} /></div>
+            </div>
+            <div><FieldLabel>{t.fieldLocation}</FieldLabel><input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder={t.fieldLocationPh} /></div>
+          </div>
+          <button onClick={save} style={{ marginTop: 16, width: "100%", background: "var(--accent)", border: "none", borderRadius: 12, padding: 12, fontWeight: 700, color: "var(--on-accent)" }}>{t.saveClass}</button>
+        </Modal>
+      )}
+
+      {picker && form && (
+        <TimePickerModal
+          title={picker === "start" ? t.fieldFrom : t.fieldTo}
+          value={picker === "start" ? form.startTime : form.endTime}
+          onConfirm={(val) => setForm({ ...form, [picker === "start" ? "startTime" : "endTime"]: val })}
+          onClose={() => setPicker(null)}
+          t={t}
+        />
+      )}
+    </div>
+  );
+}
+
+function WeekGrid({ data, subjectMap, t, lang, onSelect }) {
+  const startHour = 7, endHour = 21;
+  const hourHeight = 52;
+  const hours = Array.from({ length: endHour - startHour + 1 }, (_, i) => startHour + i);
+
+  function minsFromStart(time) {
+    const [h, m] = time.split(":").map(Number);
+    return (h - startHour) * 60 + m;
+  }
+
+  return (
+    <div style={{ padding: "0 16px 20px", overflowX: "auto" }}>
+      <div style={{ display: "flex", minWidth: 620 }}>
+        <div style={{ width: 44, flexShrink: 0 }}>
+          <div style={{ height: 26 }} />
+          {hours.map((h) => (
+            <div key={h} className="num" style={{ height: hourHeight, fontSize: 10, color: "var(--muted)", position: "relative", top: -6 }}>
+              {h}:00
+            </div>
+          ))}
+        </div>
+        {t.days.map((day) => {
+          const classes = data.schedule.filter((c) => c.day === day);
+          return (
+            <div key={day} style={{ flex: 1, minWidth: 78, borderInlineStart: "1px solid var(--border)" }}>
+              <div style={{ height: 26, textAlign: "center", fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>{day.slice(0, 3)}</div>
+              <div style={{ position: "relative", height: hours.length * hourHeight, background: "var(--surface)", borderRadius: 6 }}>
+                {hours.map((h, i) => (
+                  <div key={h} style={{ position: "absolute", top: i * hourHeight, left: 0, right: 0, borderTop: "1px solid var(--border)" }} />
+                ))}
+                {classes.map((c) => {
+                  const subject = subjectMap[c.subjectId];
+                  const top = (minsFromStart(c.startTime) / 60) * hourHeight;
+                  const height = Math.max(24, ((minsFromStart(c.endTime) - minsFromStart(c.startTime)) / 60) * hourHeight);
+                  return (
+                    <div key={c.id} onClick={() => onSelect(c)} style={{
+                      position: "absolute", top, left: 2, right: 2, height,
+                      background: subject ? subject.color : "var(--muted)", borderRadius: 6,
+                      padding: "3px 4px", overflow: "hidden", cursor: "pointer",
+                    }}>
+                      <div style={{ fontSize: 9.5, fontWeight: 700, color: "#14171F", lineHeight: 1.2 }}>{subject ? subject.name : "—"}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ============ الدرجات ============ */
+
+function GradesTab({ data, setData, subjectMap, showToast, t }) {
+  const [form, setForm] = useState(null);
+  const [openSubject, setOpenSubject] = useState(null);
+
+  function save() {
+    if (!form.subjectId || form.score === "") return;
+    const score = Math.max(0, Math.min(100, Number(form.score)));
+    const payload = { ...form, score };
+    if (form.id) setData({ ...data, grades: data.grades.map((g) => (g.id === form.id ? payload : g)) });
+    else setData({ ...data, grades: [...data.grades, { ...payload, id: uid() }] });
+    setForm(null); showToast(t.savedGrade);
+  }
+  function remove(id) { setData({ ...data, grades: data.grades.filter((g) => g.id !== id) }); }
+
+  const overall = gpaFromGrades(data.grades);
+
+  return (
+    <div>
+      <SectionHeader title={t.gradesTitle} action={
+        <IconButton onClick={() => setForm({ subjectId: data.subjects[0]?.id || "", type: t.gradeTypes[0], name: "", score: "" })}><Plus size={18} /></IconButton>
+      } />
+      <div style={{ padding: "0 16px 8px" }}>
+        <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 18, textAlign: "center" }}>
+          <div className="num" style={{ fontSize: 30, fontWeight: 700, color: "var(--accent2)" }}>{overall !== null ? overall.toFixed(1) + "%" : "—"}</div>
+          <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>{t.overallGpa}</div>
+        </div>
+      </div>
+
+      {data.subjects.length === 0 && <EmptyState icon="🎓" text={t.addSubjectsFirstGrades} />}
+
+      <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 10 }}>
+        {data.subjects.map((s) => {
+          const subGrades = data.grades.filter((g) => g.subjectId === s.id);
+          const subGpa = gpaFromGrades(data.grades, s.id);
+          const open = openSubject === s.id;
+          return (
+            <div key={s.id} style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
+              <div onClick={() => setOpenSubject(open ? null : s.id)} style={{
+                display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 14px",
+                borderInlineStart: `4px solid ${s.color}`, cursor: "pointer",
+              }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>{s.name}</div>
+                  <div style={{ fontSize: 11, color: "var(--muted)" }}>{t.evalCount(subGrades.length)}</div>
+                </div>
+                <div className="num" style={{ fontSize: 15, fontWeight: 700, color: subGpa === null ? "var(--muted)" : subGpa >= 60 ? "var(--accent2)" : "var(--danger)" }}>
+                  {subGpa !== null ? subGpa.toFixed(1) + "%" : "—"}
+                </div>
+              </div>
+              {open && (
+                <div style={{ padding: "0 14px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+                  {subGrades.length === 0 && <div style={{ fontSize: 12, color: "var(--muted)", padding: "6px 0" }}>{t.noGradesSubject}</div>}
+                  {subGrades.map((g) => (
+                    <div key={g.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--surface2)", borderRadius: 10, padding: "8px 10px" }}>
+                      <div>
+                        <div style={{ fontSize: 12.5 }}>{g.name || g.type}</div>
+                        <div style={{ fontSize: 10.5, color: "var(--muted)" }}>{g.type}</div>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span className="num" style={{ fontSize: 13, fontWeight: 600 }}>{g.score}/100</span>
+                        <button onClick={() => remove(g.id)} style={{ background: "none", border: "none" }}><Trash2 size={13} color="var(--danger)" /></button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {form && (
+        <Modal title={t.addGradeTitle} onClose={() => setForm(null)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div>
+              <FieldLabel>{t.fieldSubject}</FieldLabel>
+              <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })}>
+                {data.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <FieldLabel>{t.fieldEvalType}</FieldLabel>
+              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+                {t.gradeTypes.map((ty) => <option key={ty} value={ty}>{ty}</option>)}
+              </select>
+            </div>
+            <div><FieldLabel>{t.fieldEvalName}</FieldLabel><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t.fieldEvalNamePh} /></div>
+            <div><FieldLabel>{t.fieldScore}</FieldLabel><input type="number" min="0" max="100" value={form.score} onChange={(e) => setForm({ ...form, score: e.target.value })} placeholder="85" /></div>
+          </div>
+          <button onClick={save} style={{ marginTop: 16, width: "100%", background: "var(--accent)", border: "none", borderRadius: 12, padding: 12, fontWeight: 700, color: "var(--on-accent)" }}>{t.saveGrade}</button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/* ============ المواعيد ============ */
+
+function ExamsTab({ data, setData, subjectMap, showToast, t, lang }) {
+  const [form, setForm] = useState(null);
+  const [filter, setFilter] = useState("upcoming");
+  const [picker, setPicker] = useState(null); // 'date' | 'time' | null
+
+  function save() {
+    if (!form.title.trim() || !form.date) return;
+    if (form.id) setData({ ...data, exams: data.exams.map((e) => (e.id === form.id ? form : e)) });
+    else setData({ ...data, exams: [...data.exams, { ...form, id: uid(), done: false }] });
+    setForm(null); showToast(t.savedExam);
+  }
+  function toggleDone(id) { setData({ ...data, exams: data.exams.map((e) => (e.id === id ? { ...e, done: !e.done } : e)) }); }
+  function remove(id) { setData({ ...data, exams: data.exams.filter((e) => e.id !== id) }); }
+
+  const list = data.exams.filter((e) => (filter === "done" ? e.done : !e.done)).sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  return (
+    <div>
+      <SectionHeader title={t.examsTitle} action={
+        <IconButton onClick={() => setForm({ subjectId: data.subjects[0]?.id || "", title: "", date: "", time: "", priority: t.priorityNormal })}><Plus size={18} /></IconButton>
+      } />
+      <div style={{ display: "flex", gap: 8, padding: "0 16px 12px" }}>
+        {[{ id: "upcoming", label: t.filterUpcoming }, { id: "done", label: t.filterDone }].map((f) => (
+          <button key={f.id} onClick={() => setFilter(f.id)} style={{
+            padding: "6px 16px", borderRadius: 20, fontSize: 12.5, border: "1px solid var(--border)",
+            background: filter === f.id ? "var(--accent)" : "var(--surface2)",
+            color: filter === f.id ? "var(--on-accent)" : "var(--muted)", fontWeight: 600,
+          }}>{f.label}</button>
+        ))}
+      </div>
+
+      <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+        {list.length === 0 && <EmptyState icon={filter === "done" ? "✅" : "🕊️"} text={filter === "done" ? t.noDoneExams : t.noUpcomingExams} />}
+        {list.map((e) => {
+          const subject = subjectMap[e.subjectId];
+          const d = daysUntil(e.date);
+          const urgent = !e.done && d <= 2;
+          return (
+            <div key={e.id} style={{
+              background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "12px 14px",
+              borderInlineStart: `4px solid ${subject ? subject.color : "var(--muted)"}`,
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600, textDecoration: e.done ? "line-through" : "none", color: e.done ? "var(--muted)" : "var(--text)" }}>{e.title}</div>
+                  <div style={{ marginTop: 4 }}><SubjectPill subject={subject} t={t} /></div>
+                  <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>{formatDateLong(e.date, lang)}{e.time ? ` · ${timeLabel(e.time, lang)}` : ""}</div>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+                  {!e.done && (
+                    <div style={{
+                      fontSize: 11, fontWeight: 700, padding: "3px 10px", borderRadius: 20,
+                      background: urgent ? "color-mix(in srgb, var(--danger) 18%, transparent)" : "color-mix(in srgb, var(--accent2) 15%, transparent)",
+                      color: urgent ? "var(--danger)" : "var(--accent2)",
+                    }}>{d === 0 ? t.dueToday : d === 1 ? t.dueTomorrow : d < 0 ? t.overdue : t.dueIn(d)}</div>
+                  )}
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button onClick={() => toggleDone(e.id)} style={{ background: "none", border: "none" }}><CheckCircle2 size={16} color={e.done ? "var(--accent2)" : "var(--muted)"} /></button>
+                    <button onClick={() => setForm(e)} style={{ background: "none", border: "none" }}><Pencil size={15} color="var(--muted)" /></button>
+                    <button onClick={() => remove(e.id)} style={{ background: "none", border: "none" }}><Trash2 size={15} color="var(--danger)" /></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {form && (
+        <Modal title={form.id ? t.examEdit : t.examNew} onClose={() => setForm(null)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div><FieldLabel>{t.fieldTitle}</FieldLabel><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={t.fieldTitlePh} /></div>
+            <div>
+              <FieldLabel>{t.fieldSubject}</FieldLabel>
+              <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })}>
+                <option value="">{t.noSubjectOption}</option>
+                {data.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div style={{ display: "flex", gap: 10 }}>
+              <div style={{ flex: 1 }}><PickerField icon={Calendar} label={t.fieldDate} valueLabel={form.date ? formatDateLong(form.date, lang) : ""} placeholder={t.noDate} onClick={() => setPicker("date")} /></div>
+              <div style={{ flex: 1 }}><PickerField icon={Clock} label={t.fieldTime} valueLabel={form.time ? timeLabel(form.time, lang) : ""} placeholder={t.noTime} onClick={() => setPicker("time")} /></div>
+            </div>
+            <div>
+              <FieldLabel>{t.fieldPriority}</FieldLabel>
+              <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
+                <option value={t.priorityUrgent}>{t.priorityUrgent}</option>
+                <option value={t.priorityImportant}>{t.priorityImportant}</option>
+                <option value={t.priorityNormal}>{t.priorityNormal}</option>
+              </select>
+            </div>
+          </div>
+          <button onClick={save} style={{ marginTop: 16, width: "100%", background: "var(--accent)", border: "none", borderRadius: 12, padding: 12, fontWeight: 700, color: "var(--on-accent)" }}>{t.saveExam}</button>
+        </Modal>
+      )}
+
+      {picker === "date" && form && (
+        <DatePickerModal value={form.date} onConfirm={(val) => setForm({ ...form, date: val })} onClose={() => setPicker(null)} t={t} lang={lang} />
+      )}
+      {picker === "time" && form && (
+        <TimePickerModal title={t.fieldTime} value={form.time} onConfirm={(val) => setForm({ ...form, time: val })} onClose={() => setPicker(null)} t={t} />
+      )}
+    </div>
+  );
+}
+
+/* ============ الملاحظات ============ */
+
+function NotesTab({ data, setData, subjectMap, showToast, t }) {
+  const [form, setForm] = useState(null);
+  const [filterSubject, setFilterSubject] = useState("all");
+  const fileRef = useRef(null);
+
+  function save() {
+    if (!form.title.trim()) return;
+    if (form.id) setData({ ...data, notes: data.notes.map((n) => (n.id === form.id ? form : n)) });
+    else setData({ ...data, notes: [{ ...form, id: uid(), createdAt: Date.now() }, ...data.notes] });
+    setForm(null); showToast(t.savedNote);
+  }
+  function remove(id) { setData({ ...data, notes: data.notes.filter((n) => n.id !== id) }); }
+
+  async function handleImage(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImage(file);
+      setForm({ ...form, image: dataUrl });
+    } catch (err) { console.error(err); }
+    e.target.value = "";
+  }
+
+  const list = data.notes.filter((n) => filterSubject === "all" || n.subjectId === filterSubject);
+
+  return (
+    <div>
+      <SectionHeader title={t.notesTitle} action={
+        <IconButton onClick={() => setForm({ subjectId: data.subjects[0]?.id || "", title: "", content: "", image: null })}><Plus size={18} /></IconButton>
+      } />
+
+      {data.subjects.length > 0 && (
+        <div style={{ display: "flex", gap: 8, padding: "0 16px 12px", overflowX: "auto" }}>
+          <button onClick={() => setFilterSubject("all")} style={{
+            padding: "6px 14px", borderRadius: 20, fontSize: 12, whiteSpace: "nowrap", border: "1px solid var(--border)",
+            background: filterSubject === "all" ? "var(--accent)" : "var(--surface2)", color: filterSubject === "all" ? "var(--on-accent)" : "var(--muted)", fontWeight: 600,
+          }}>{t.filterAll}</button>
+          {data.subjects.map((s) => (
+            <button key={s.id} onClick={() => setFilterSubject(s.id)} style={{
+              padding: "6px 14px", borderRadius: 20, fontSize: 12, whiteSpace: "nowrap", border: "1px solid var(--border)",
+              background: filterSubject === s.id ? s.color : "var(--surface2)", color: filterSubject === s.id ? "#14171F" : "var(--muted)", fontWeight: 600,
+            }}>{s.name}</button>
+          ))}
+        </div>
+      )}
+
+      <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+        {list.length === 0 && <EmptyState icon="📝" text={t.noNotesHere} />}
+        {list.map((n) => {
+          const s = subjectMap[n.subjectId];
+          return (
+            <div key={n.id} onClick={() => setForm(n)} style={{
+              background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "12px 14px",
+              borderInlineStart: `4px solid ${s ? s.color : "var(--muted)"}`,
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>{n.title}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, whiteSpace: "pre-wrap", maxHeight: 40, overflow: "hidden" }}>{n.content}</div>
+                  <div style={{ marginTop: 6 }}><SubjectPill subject={s} t={t} /></div>
+                </div>
+                {n.image && <img src={n.image} style={{ width: 52, height: 52, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />}
+                <button onClick={(e) => { e.stopPropagation(); remove(n.id); }} style={{ background: "none", border: "none" }}><Trash2 size={15} color="var(--danger)" /></button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {form && (
+        <Modal title={form.id ? t.noteEdit : t.noteNew} onClose={() => setForm(null)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div><FieldLabel>{t.fieldNoteTitle}</FieldLabel><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={t.fieldNoteTitlePh} /></div>
+            <div>
+              <FieldLabel>{t.fieldSubject}</FieldLabel>
+              <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })}>
+                <option value="">{t.noSubjectOption}</option>
+                {data.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div><FieldLabel>{t.fieldNoteContent}</FieldLabel><textarea rows={5} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder={t.fieldNoteContentPh} /></div>
+            <div>
+              {form.image ? (
+                <div style={{ position: "relative" }}>
+                  <img src={form.image} style={{ width: "100%", maxHeight: 180, objectFit: "cover", borderRadius: 12 }} />
+                  <button onClick={() => setForm({ ...form, image: null })} style={{
+                    position: "absolute", top: 8, insetInlineEnd: 8, background: "rgba(0,0,0,0.6)", border: "none",
+                    borderRadius: "50%", width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center",
+                  }}><Trash2 size={14} color="#fff" /></button>
+                </div>
+              ) : (
+                <button onClick={() => fileRef.current.click()} style={{
+                  width: "100%", background: "var(--surface2)", border: "1px dashed var(--border)", borderRadius: 12,
+                  padding: 14, color: "var(--accent)", fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 13,
+                }}><ImagePlus size={16} /> {t.addImage}</button>
+              )}
+              <input ref={fileRef} type="file" accept="image/*" onChange={handleImage} style={{ display: "none" }} />
+            </div>
+          </div>
+          <button onClick={save} style={{ marginTop: 16, width: "100%", background: "var(--accent)", border: "none", borderRadius: 12, padding: 12, fontWeight: 700, color: "var(--on-accent)" }}>{t.saveNote}</button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/* ============ الإعدادات ============ */
+
+function SettingsModal({ data, setData, t, theme, onClose }) {
+  function update(patch) { setData({ ...data, settings: { ...data.settings, ...patch } }); }
+
+  return (
+    <Modal title={t.settingsTitle} onClose={onClose}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div>
+          <FieldLabel><User size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> {t.settingsName}</FieldLabel>
+          <input value={data.settings.name} onChange={(e) => update({ name: e.target.value })} placeholder={t.settingsNamePh} />
+        </div>
+
+        <div>
+          <FieldLabel>{t.settingsTheme}</FieldLabel>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={() => update({ theme: "dark" })} style={{
+              flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 0",
+              borderRadius: 10, border: "1px solid var(--border)",
+              background: data.settings.theme === "dark" ? "var(--accent)" : "var(--surface2)",
+              color: data.settings.theme === "dark" ? "var(--on-accent)" : "var(--muted)", fontWeight: 600, fontSize: 13,
+            }}><Moon size={14} /> {t.themeDark}</button>
+            <button onClick={() => update({ theme: "light" })} style={{
+              flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 0",
+              borderRadius: 10, border: "1px solid var(--border)",
+              background: data.settings.theme === "light" ? "var(--accent)" : "var(--surface2)",
+              color: data.settings.theme === "light" ? "var(--on-accent)" : "var(--muted)", fontWeight: 600, fontSize: 13,
+            }}><Sun size={14} /> {t.themeLight}</button>
+          </div>
+        </div>
+
+        <div>
+          <FieldLabel><Globe size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> {t.settingsLanguage}</FieldLabel>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={() => update({ language: "ar" })} style={{
+              flex: 1, padding: "10px 0", borderRadius: 10, border: "1px solid var(--border)",
+              background: data.settings.language === "ar" ? "var(--accent)" : "var(--surface2)",
+              color: data.settings.language === "ar" ? "var(--on-accent)" : "var(--muted)", fontWeight: 600, fontSize: 13,
+            }}>{t.langAr}</button>
+            <button onClick={() => update({ language: "en" })} style={{
+              flex: 1, padding: "10px 0", borderRadius: 10, border: "1px solid var(--border)",
+              background: data.settings.language === "en" ? "var(--accent)" : "var(--surface2)",
+              color: data.settings.language === "en" ? "var(--on-accent)" : "var(--muted)", fontWeight: 600, fontSize: 13,
+            }}>{t.langEn}</button>
+          </div>
+        </div>
+
+        <div style={{ borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+          <FieldLabel>{t.settingsDeveloper}</FieldLabel>
+          <div style={{ background: "var(--surface2)", borderRadius: 14, padding: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+              <Heart size={16} color="var(--danger)" />
+              <span style={{ fontWeight: 700, fontSize: 14 }}>{t.developerName}</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.9 }}>{t.developerMsg}</div>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(React.createElement(App));
+</script>
+</body>
+</html>
